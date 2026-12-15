@@ -1,0 +1,51 @@
+# 大きいサンタとそり (横 36 ドット × 縦 15 ドット、画面では 36 マス × 8 行)
+#
+# 1 文字が 1 ドット。'.' は透明で、ほかの文字は下の色を表す。
+# 上下 2 ドットを 1 マスにまとめ、上を文字色の ▀、下を背景色で塗って描く。
+# hooks/register.tsx の SLEIGH_TOP / SLEIGH_LEGS / SLEIGH_BOTTOM に戻せば、そのまま使える。
+#
+# const SLEIGH_COLORS: Record<string, string> = {
+#   A: '#c8a064', // 角
+#   B: '#8b5a2b', // トナカイの体
+#   N: '#ff0000', // 鼻
+#   G: '#ffc800', // 手綱とランナー
+#   R: '#dc1e1e', // サンタの服と帽子
+#   D: '#a01414', // そり
+#   W: '#ffffff', // ぼんぼり、帽子のふち、ひげ
+#   S: '#ffcdaa', // 顔
+#   K: '#000000', // 目
+# }
+
+## 1 コマ目 (脚をそろえる)
+.......W......................A...A.
+......RRR.....................AA.AA.
+.....RRRRR.....................AAA..
+....WWWWWWW.....................B...
+....SSKSKSS....................BBB..
+....WWWWWWW....................BBBBN
+...RRRRRRRRRGGGGGGGDGGGGGGGGGGGBBB..
+...RRRRRRRRR.......DD..BBBBBBBBBB...
+.DDDDDDDDDDDDDDDDDDD..BBBBBBBBBBB...
+.DDDDDDDDDDDDDDDDDDD..BBBBBBBBBBB...
+.DDDDDDDDDDDDDDDDDDD....BB.....BB...
+..DDDDDDDDDDDDDDDDD.....BB.....BB...
+....GG.........GG.......B.B....B.B..
+..GGGGGGGGGGGGGGGGG.................
+...................G................
+
+## 2 コマ目 (脚を伸ばす)
+.......W......................A...A.
+......RRR.....................AA.AA.
+.....RRRRR.....................AAA..
+....WWWWWWW.....................B...
+....SSKSKSS....................BBB..
+....WWWWWWW....................BBBBN
+...RRRRRRRRRGGGGGGGDGGGGGGGGGGGBBB..
+...RRRRRRRRR.......DD..BBBBBBBBBB...
+.DDDDDDDDDDDDDDDDDDD..BBBBBBBBBBB...
+.DDDDDDDDDDDDDDDDDDD..BBBBBBBBBBB...
+.DDDDDDDDDDDDDDDDDDD...BB.......BB..
+..DDDDDDDDDDDDDDDDD...BB.........BB.
+....GG.........GG....BB...........BB
+..GGGGGGGGGGGGGGGGG.................
+...................G................
