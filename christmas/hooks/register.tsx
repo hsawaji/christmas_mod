@@ -35,15 +35,36 @@ const COLORS: Record<string, string> = { '★': 'yellow', '▲': 'green', '█':
 const colorOf = (glyph: string) =>
   glyph === '●' ? (Math.floor(frame / TWINKLE_FRAMES) % 2 === 0 ? 'red' : 'yellow') : COLORS[glyph]
 
-// 起動時のロゴの真上に置くサンタ帽。ロゴの中身は mod から変えられないため、上の行に描く
-const HAT: { line: string; color: string; backgroundColor?: string }[] = [
-  { line: '  ○', color: 'white' },
-  { line: '  ▀█▄', color: 'red' },
-  { line: ' ▄████▄', color: 'red' },
-  { line: '▄▄▄▄▄▄▄▄', color: 'white', backgroundColor: 'red' },
+// 起動時のロゴのキャラの代わりに描く雪だるまのドット絵 (横 15 ドット × 縦 16 ドット)。1 文字が 1 ドットで、文字は SNOWMAN_COLORS の色を表す。'.' は透明
+// キャラは Anthropic のものなので、帽子をかぶせるなど手を加えて描くことはせず、ロゴごと自作の絵に差し替える
+const SNOWMAN = [
+  '.......W.......',
+  '......RRR......',
+  '.....RRRRR.....',
+  '....WWWWWWW....',
+  '....SSSSSSS....',
+  '....SKSSSKS....',
+  '....SSSOOOS....',
+  '.....SSSSS.....',
+  'C..RRRRRRRRR..C',
+  '.C.SRRSSSSSS.C.',
+  '..CSRRSKSSSSC..',
+  '..SSSSSSSSSSS..',
+  '..SSSSSKSSSSS..',
+  '..SSSSSSSSSSS..',
+  '...SSSSSSSSS...',
+  '....SSSSSSS....',
 ]
-// キャラの頭の位置に合わせる、ロゴの左端からのずれ
-const HAT_LEFT = 1
+const SNOWMAN_COLORS: Record<string, string> = {
+  W: '#ffffff', // ぼんぼり、帽子のふち
+  R: '#dc1e1e', // 帽子とマフラー
+  S: '#dfe6f0', // 雪。帽子のふちと見分けられるよう、少し青くする
+  K: '#000000', // 目とボタン
+  O: '#ff8c00', // にんじんの鼻
+  C: '#8b5a2b', // 枝の腕
+}
+// 雪だるまと文字の間隔
+const SNOWMAN_TEXT_GAP = 2
 // ロゴの右に置くツリーと、ロゴとの間隔
 const WELCOME_TREE_GAP = 4
 
@@ -106,9 +127,9 @@ const SNOWMAN_LINE_FALLBACK = SNOWMAN_LINE.repeat(10)
 type Cell = { glyph: string; color?: string; backgroundColor?: string }
 
 // 上下 2 ドットを 1 マスにまとめる。上を文字色の ▀、下を背景色で塗ると、1 マスで 2 色を出せる
-const cellOf = (top: string, bottom: string): Cell => {
-  const upper = SLEIGH_COLORS[top]
-  const lower = SLEIGH_COLORS[bottom]
+const cellOf = (colors: Record<string, string>, top: string, bottom: string): Cell => {
+  const upper = colors[top]
+  const lower = colors[bottom]
   if (upper && lower) return { glyph: '▀', color: upper, backgroundColor: lower }
   if (upper) return { glyph: '▀', color: upper }
   if (lower) return { glyph: '▄', color: lower }
@@ -116,15 +137,16 @@ const cellOf = (top: string, bottom: string): Cell => {
 }
 
 // 行頭の空白は描画側で詰められることがあるため、行頭の透明なマスは数だけ数えて余白で付ける
-const linesOf = (dots: string[]) =>
+const linesOf = (dots: string[], colors: Record<string, string>) =>
   Array.from({ length: Math.ceil(dots.length / 2) }, (_, i) => {
     const top = dots[i * 2] ?? ''
     const bottom = dots[i * 2 + 1] ?? ''
-    const cells = [...top].map((dot, x) => cellOf(dot, bottom[x] ?? '.'))
+    const cells = [...top].map((dot, x) => cellOf(colors, dot, bottom[x] ?? '.'))
     const lead = cells.findIndex(cell => cell.glyph !== ' ')
     return { lead, cells: cells.slice(lead) }
   })
-const SLEIGH_FRAME_LINES = SLEIGH_FRAMES.map(linesOf)
+const SLEIGH_FRAME_LINES = SLEIGH_FRAMES.map(dots => linesOf(dots, SLEIGH_COLORS))
+const SNOWMAN_LINES = linesOf(SNOWMAN, SNOWMAN_COLORS)
 const SLEIGH_HEIGHT = Math.ceil((SLEIGH_FRAMES[0]?.length ?? 0) / 2)
 const SLEIGH_WIDTH = Math.max(...SLEIGH_TOP.map(row => row.length))
 
@@ -203,24 +225,38 @@ export const register: Register = on => {
     )
   })
 
-  on('ui.render', { component: 'Welcome' }, async ($, e, next) => {
+  // next(e) を呼ばないと、キャラを含むロゴは描かれない。ロゴの文字は props から自分で描き直す
+  on('ui.render', { component: 'Welcome' }, ($, e) => {
     const { Box, Text } = $.ui.resolve(e)
-    const logo = await next(e)
+    const { version, model, plan, cwd } = e.props
+    // 起動直後はモデルがまだ空で、フォルダは隠されると空になるため、空のものは区切りや行ごと外す
+    const subLines = [[model, plan].filter(Boolean).join(' · '), cwd].filter(Boolean)
 
-    // 帽子とロゴのかたまりとツリーを下端でそろえて横に並べる。
-    // ロゴの高さは分からないため、空行の数を数えて足すのではなく、低い方を下へ寄せる配置に任せる
+    // 雪だるまと文字のかたまりとツリーを下端でそろえて横に並べる
     return (
       <Box flexDirection="row" alignItems="flex-end">
         <Box flexDirection="column">
-          {HAT.map(({ line, color, backgroundColor }) => (
+          {SNOWMAN_LINES.map(({ lead, cells }) => (
             // 行頭の空白は描画側で詰められることがあるため、字下げは余白で付ける
-            <Box marginLeft={HAT_LEFT + line.length - line.trimStart().length}>
-              <Text color={color} backgroundColor={backgroundColor}>
-                {line.trimStart()}
+            <Box marginLeft={Math.max(0, lead)}>
+              <Text>
+                {cells.map(({ glyph, color, backgroundColor }) => (
+                  <Text color={color} backgroundColor={backgroundColor}>
+                    {glyph}
+                  </Text>
+                ))}
               </Text>
             </Box>
           ))}
-          {logo}
+        </Box>
+        <Box flexDirection="column" marginLeft={SNOWMAN_TEXT_GAP}>
+          <Text>
+            <Text bold>Claude Code</Text>
+            <Text dimColor> v{version}</Text>
+          </Text>
+          {subLines.map(line => (
+            <Text dimColor>{line}</Text>
+          ))}
         </Box>
         <Box flexDirection="column" marginLeft={WELCOME_TREE_GAP}>
           {TREE.map(line => (
